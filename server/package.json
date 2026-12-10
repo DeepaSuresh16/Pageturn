@@ -1,0 +1,38 @@
+{
+  "name": "pageturn-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "seed": "node --env-file-if-exists=.env src/scripts/seed.js",
+    "admin:create": "node --env-file-if-exists=.env src/scripts/admin.js",
+    "storage:clean": "node --env-file-if-exists=.env src/scripts/clean.js",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "db:init:local": "node src/scripts/local-db.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.0.0",
+    "multer": "^2.1.1",
+    "pdf-lib": "^1.17.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "supertest": "^7.1.4",
+    "vitest": "^4.0.0"
+  }
+}
