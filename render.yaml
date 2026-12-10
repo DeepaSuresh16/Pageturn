@@ -2,14 +2,10 @@ services:
   - type: web
     name: pageturn
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm --prefix client ci --include=dev && npm --prefix client run build && npm --prefix server ci --omit=dev
     startCommand: npm --prefix server start
     healthCheckPath: /api/health
-    disk:
-      name: pageturn-media
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 24.16.0
@@ -17,8 +13,8 @@ services:
         value: production
       - key: SERVE_CLIENT
         value: "true"
-      - key: UPLOAD_DIRECTORY
-        value: /var/data/uploads
+      - key: STORAGE_PROVIDER
+        value: gridfs
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: MONGODB_URI

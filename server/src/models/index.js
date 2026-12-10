@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const { Schema, model } = mongoose;
 const ref = (modelName) => ({ type: Schema.Types.ObjectId, ref: modelName, required: true });
 const file = new Schema({
-  provider: { type: String, required: true, enum: ['local'] },
+  provider: { type: String, required: true, enum: ['local', 'gridfs'] },
   key: { type: String, required: true },
   originalName: { type: String, required: true },
   mime: { type: String, required: true },

@@ -2,13 +2,16 @@ import mongoose from 'mongoose';
 import { readdir } from 'node:fs/promises';
 import { configuration } from '../config/env.js';
 import { Book, connect } from '../models/index.js';
-import { localStorage } from '../storage/local.js';
+import { createStorage } from '../storage/index.js';
 
 try {
   const config = configuration();
   await connect(config.MONGODB_URI);
-  const storage = localStorage(config);
+  const storage = createStorage(config);
   await storage.drain();
+  if (process.argv.includes('--orphans') && config.STORAGE_PROVIDER !== 'local') {
+    throw new Error('GridFS orphan scanning is not available.');
+  }
   if (process.argv.includes('--orphans')) {
     const keys = await readdir(storage.directory).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error));
     for (const key of keys.filter(key => /^[0-9a-f-]{36}\.(pdf|webp)$/.test(key))) {

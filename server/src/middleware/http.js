@@ -27,7 +27,9 @@ export function errors(error, _req, res, next) {
   const candidate = error.status || 500;
   const status = candidate >= 400 && candidate <= 599 ? candidate : 500;
   if (status >= 500) console.error('Request failed:', error.name, error.code || '');
-  res.status(status).json({
+  res.removeHeader('Content-Disposition');
+  res.set('Cache-Control', 'no-store');
+  res.status(status).type('json').json({
     success: false,
     message: status >= 500 ? 'The server could not complete the request.' : error.message,
     code: error.code && typeof error.code === 'string' ? error.code : 'REQUEST_FAILED',

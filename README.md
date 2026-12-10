@@ -98,7 +98,7 @@ Create a cluster, create a database user with read/write access to the PageTurn 
 | `ACCESS_TOKEN_EXPIRY` | Access JWT lifetime in seconds, default `900`. |
 | `REFRESH_TOKEN_EXPIRY` | Absolute refresh-session lifetime in seconds, default `604800`. |
 | `CLIENT_ORIGIN` | Required exact browser origin. HTTPS in production. |
-| `STORAGE_PROVIDER` | `local`. |
+| `STORAGE_PROVIDER` | `local` or `gridfs`. |
 | `UPLOAD_DIRECTORY` | Private persistent file directory, default `./uploads`. |
 | `MAX_PDF_SIZE` / `MAX_IMAGE_SIZE` | Limits in bytes, default 50 MiB and 5 MiB. |
 | `PAGETURN_API_TARGET` | Optional Vite proxy target in `client/.env`; defaults to `http://127.0.0.1:5000`. |

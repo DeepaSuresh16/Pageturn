@@ -7,12 +7,12 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { api } from './routes/api.js';
 import { HttpError, errors } from './middleware/http.js';
-import { localStorage } from './storage/local.js';
+import { createStorage } from './storage/index.js';
 
 const website = fileURLToPath(new URL('../../client/dist/', import.meta.url));
 const index = path.join(website, 'index.html');
 
-export function createApp(config, storage = localStorage(config)) {
+export function createApp(config, storage = createStorage(config)) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet({ strictTransportSecurity: config.NODE_ENV === 'production' ? undefined : false }));

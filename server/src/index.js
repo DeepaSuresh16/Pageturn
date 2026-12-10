@@ -1,12 +1,12 @@
 import { createApp } from './app.js';
 import { configuration } from './config/env.js';
 import { connect } from './models/index.js';
-import { localStorage } from './storage/local.js';
+import { createStorage } from './storage/index.js';
 
 try {
   const config = configuration();
   await connect(config.MONGODB_URI);
-  const storage = localStorage(config);
+  const storage = createStorage(config);
   const clean = () => storage.drain().catch(() => console.error('Storage cleanup will retry.'));
   clean();
   setInterval(clean, 60_000).unref();

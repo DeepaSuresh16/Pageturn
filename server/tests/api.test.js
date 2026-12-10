@@ -15,6 +15,11 @@ import { Book, Favourite, ReadingProgress, User, connect } from '../src/models/i
 const origin = 'http://localhost:5173';
 const tokenSecret = randomBytes(48).toString('hex');
 const root = process.env.TEST_MONGODB_URI;
+const provider = process.env.TEST_STORAGE_PROVIDER || 'local';
+const mediaRecords = () => mongoose.connection.db.collection('pageturn_media.files');
+const storedKeys = async () => provider === 'gridfs'
+  ? (await mediaRecords().find({}, { projection: { _id: 1 } }).toArray()).map(file => file._id)
+  : readdir(temp);
 const pass = 'Reader test fixture password';
 let app, temp, admin, reader, second, categoryId, pdf, cover, readerId;
 const change = request => request.set('Origin', origin).set('X-PageTurn', '1');
@@ -22,7 +27,7 @@ const login = (agent, email, password = pass) => change(agent.post('/api/auth/lo
 const setUp = (agent, email, extra = {}) => change(agent.post('/api/auth/register'))
   .send({ name: 'Test Reader', email, password: pass, confirmPassword: pass, ...extra });
 const configFor = (uri, expiry = 900) => configuration({
-  NODE_ENV: 'test', MONGODB_URI: uri, JWT_ACCESS_SECRET: tokenSecret,
+  NODE_ENV: 'test', STORAGE_PROVIDER: provider, MONGODB_URI: uri, JWT_ACCESS_SECRET: tokenSecret,
   CLIENT_ORIGIN: origin, UPLOAD_DIRECTORY: temp, MAX_PDF_SIZE: 20_000, MAX_IMAGE_SIZE: 2048,
   ACCESS_TOKEN_EXPIRY: expiry,
 });
@@ -50,7 +55,7 @@ function upload(agent, fields = {}, pdfFile = pdf, coverFile = cover) {
 
 it('rejects missing secrets and checks the health and CSRF contracts without a database', async () => {
   expect(() => configuration({})).toThrow(/JWT_ACCESS_SECRET/);
-  const local = request(createApp(configFor('mongodb://127.0.0.1/pageturn_test')));
+  const local = request(createApp({ ...configFor('mongodb://127.0.0.1/pageturn_test'), STORAGE_PROVIDER: 'local' }));
   const status = await local.get('/api/health');
   expect([200, 503]).toContain(status.status);
   const invalid = await local.post('/api/auth/register').send({});
@@ -141,7 +146,7 @@ describe.skipIf(!root)('MongoDB integration', () => {
     expect((await upload(admin, {}, pdf, Buffer.alloc(2049))).status).toBe(413);
     expect((await upload(admin, {}, pdf, Buffer.from('not a cover'))).status).toBe(415);
     expect((await upload(admin, { categoryId: '0123456789abcdef01234567' })).status).toBe(404);
-    expect(await readdir(temp)).toEqual([]);
+    expect(await storedKeys()).toEqual([]);
   });
 
   it('covers catalogue, private reading, media ranges, replacements, and deletion end to end', async () => {
@@ -187,19 +192,33 @@ describe.skipIf(!root)('MongoDB integration', () => {
       .attach('pdf', await makePdf(2), { filename: 'replacement.pdf', contentType: 'application/pdf' })
       .attach('cover', cover, { filename: 'replacement.png', contentType: 'image/png' });
     expect(replacement.body.data).toMatchObject({ totalPages: 2, fileVersion: 2, status: 'published' });
-    expect((await readdir(temp)).some(key => [before.pdfFile.key, before.coverFile.key].includes(key))).toBe(false);
+    expect((await storedKeys()).some(key => [before.pdfFile.key, before.coverFile.key].includes(key))).toBe(false);
     expect((await reader.get(position)).body.data).toMatchObject({ currentPage: 2, bookVersion: 2, positionAdjusted: true });
     expect((await change(reader.put(position)).send({ currentPage: 1, bookVersion: 1 })).status).toBe(409);
     const updated = await Book.findById(book._id).select('+pdfFile +coverFile');
     const file = path.join(temp, updated.pdfFile.key);
-    await rename(file, file + '.missing');
-    expect((await reader.get(url + '/read')).status).toBe(404);
-    await rename(file + '.missing', file);
+    const range = await reader.get(url + '/read').set('Range', 'bytes=0-15');
+    expect(range.status).toBe(206);
+    expect(range.headers['content-length']).toBe('16');
+    expect((await reader.head(url + '/read')).status).toBe(200);
+    expect((await reader.get(url + '/read').set('Range', 'bytes=9999999-')).status).toBe(416);
+    if (provider === 'gridfs') {
+      const record = await mediaRecords().findOneAndDelete({ _id: updated.pdfFile.key });
+      expect((await reader.get(url + '/read')).status).toBe(404);
+      await mediaRecords().insertOne(record);
+    } else {
+      await rename(file, file + '.missing');
+      expect((await reader.get(url + '/read')).status).toBe(404);
+      await rename(file + '.missing', file);
+    }
 
     // Rebuild connection and app to confirm persistence independently of process state.
     await mongoose.disconnect();
     await connect(testUri.toString());
-    const restored = request.agent(createApp(configFor(testUri.toString())));
+    const restarted = createApp(configFor(testUri.toString()));
+    const restored = request.agent(restarted);
+    admin = request.agent(restarted);
+    expect((await login(admin, 'admin@example.test')).status).toBe(200);
     expect((await login(restored, 'reader@example.test')).status).toBe(200);
     expect((await restored.get(position)).body.data.currentPage).toBe(2);
     expect((await restored.get('/api/users/me/favorites')).body.data).toHaveLength(1);
@@ -209,7 +228,7 @@ describe.skipIf(!root)('MongoDB integration', () => {
     expect((await change(admin.delete(url))).status).toBe(200);
     expect(await Favourite.countDocuments({ bookId: book._id })).toBe(0);
     expect(await ReadingProgress.countDocuments({ bookId: book._id })).toBe(0);
-    expect((await readdir(temp)).some(key => [updated.pdfFile.key, updated.coverFile.key].includes(key))).toBe(false);
+    expect((await storedKeys()).some(key => [updated.pdfFile.key, updated.coverFile.key].includes(key))).toBe(false);
     expect((await change(admin.delete('/api/books/' + secondBook.body.data._id))).status).toBe(200);
     expect((await change(admin.delete('/api/categories/' + categoryId))).status).toBe(200);
   }, 25_000);

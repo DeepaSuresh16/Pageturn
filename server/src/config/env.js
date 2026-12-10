@@ -11,7 +11,7 @@ const schema = z.object({
   REFRESH_TOKEN_EXPIRY: seconds(60, 2592000, 604800),
   CLIENT_ORIGIN: z.url().refine(value => /^https?:\/\//.test(value)),
   SERVE_CLIENT: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
-  STORAGE_PROVIDER: z.literal('local').default('local'),
+  STORAGE_PROVIDER: z.enum(['local', 'gridfs']).default('local'),
   UPLOAD_DIRECTORY: z.string().min(1).default('./uploads'),
   MAX_PDF_SIZE: seconds(1024, 104857600, 52428800),
   MAX_IMAGE_SIZE: seconds(1024, 10485760, 5242880),

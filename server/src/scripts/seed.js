@@ -4,7 +4,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { configuration } from '../config/env.js';
 import { Book, Category, User, connect } from '../models/index.js';
 import { bookService, categoryFields } from '../services/catalog.js';
-import { localStorage } from '../storage/local.js';
+import { createStorage } from '../storage/index.js';
 import { names, samples } from './seed-content.js';
 
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -57,7 +57,7 @@ try {
       await Category.updateOne({ slug: data.slug }, { $setOnInsert: data }, { upsert: true });
     }
   }
-  const books = bookService(localStorage(config));
+  const books = bookService(createStorage(config));
   let inserted = 0;
   for (const [index, [title, author, name, background, accent, sections]] of samples.entries()) {
     const seedKey = 'pageturn-original-' + (index + 1);
